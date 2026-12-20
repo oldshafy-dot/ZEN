@@ -201,7 +201,7 @@
     }
 
     self.message.text = @"Creating account…";
-    [[ZENAuthService shared] signUpWithEmail:self.email.text password:self.password.text completion:^(NSDictionary *session, NSError *error) {
+    [[ZENAuthService shared] signUpWithEmail:self.email.text password:self.password.text completion:^(__unused NSDictionary *session, NSError *error) {
         self.message.text = error ? error.localizedDescription : @"Account created. Check your email if confirmation is enabled.";
     }];
 }
