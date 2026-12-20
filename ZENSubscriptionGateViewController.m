@@ -1,12 +1,21 @@
 #import "ZENSubscriptionGateViewController.h"
 #import "ZENAuthService.h"
+#import <QuartzCore/QuartzCore.h>
 
 @implementation ZENSubscriptionGateViewController
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.title = @"Subscription";
+    self.title = @"Subscription Key";
+
+    // A saved session is verified against the server and the bound device on every launch.
+    __weak typeof(self) startupSelf = self;
+    [[ZENAuthService shared] restoreActiveSubscription:[ZENAuthService shared].deviceIdentifier completion:^(NSDictionary *result, NSError *error) {
+        if (!error) {
+            [startupSelf openHome];
+        }
+    }];
 
     UILabel *logo = [UILabel new];
     logo.text = @"ZEN";
