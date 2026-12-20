@@ -126,7 +126,7 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     // No visible login: create a temporary authenticated Supabase user on
     // first key activation. Anonymous users use the authenticated role, so
     // the existing customer API/RLS model continues to work.
-    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(NSDictionary *session, NSError *e) {
+    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(__unused NSDictionary *session, NSError *e) {
         if (e) {
             completion(nil, e);
             return;
