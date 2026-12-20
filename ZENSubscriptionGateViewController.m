@@ -2,87 +2,133 @@
 #import "ZENAuthService.h"
 
 @implementation ZENSubscriptionGateViewController
+
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor=UIColor.systemBackgroundColor;
+    self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.title = @"Subscription";
 
-    UILabel *logo=[UILabel new];
-    logo.text=@"ZEN";
-    logo.font=[UIFont systemFontOfSize:42 weight:UIFontWeightBold];
-    logo.textColor=UIColor.systemRedColor;
-    logo.textAlignment=NSTextAlignmentCenter;
+    UILabel *logo = [UILabel new];
+    logo.text = @"ZEN";
+    logo.font = [UIFont systemFontOfSize:42 weight:UIFontWeightBold];
+    logo.textColor = UIColor.systemRedColor;
+    logo.textAlignment = NSTextAlignmentCenter;
 
-    UILabel *title=[UILabel new];
-    title.text=@"Enter Subscription Key";
-    title.font=[UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
-    title.textAlignment=NSTextAlignmentCenter;
+    UILabel *title = [UILabel new];
+    title.text = @"Activate your subscription";
+    title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.adjustsFontForContentSizeCategory = YES;
 
-    UILabel *info=[UILabel new];
-    info.text=@"Enter your key to activate your ZEN subscription.";
-    info.textColor=UIColor.secondaryLabelColor;
-    info.numberOfLines=0;
-    info.textAlignment=NSTextAlignmentCenter;
+    UILabel *info = [UILabel new];
+    info.text = @"Enter your Subscription Key to unlock Home and Account.";
+    info.textColor = UIColor.secondaryLabelColor;
+    info.numberOfLines = 0;
+    info.textAlignment = NSTextAlignmentCenter;
+    info.adjustsFontForContentSizeCategory = YES;
 
-    UITextField *key=[UITextField new];
-    key.placeholder=@"Subscription Key";
-    key.borderStyle=UITextBorderStyleRoundedRect;
-    key.autocapitalizationType=UITextAutocapitalizationTypeAllCharacters;
-    key.autocorrectionType=UITextAutocorrectionTypeNo;
-    key.returnKeyType=UIReturnKeyDone;
+    UITextField *key = [UITextField new];
+    key.placeholder = @"Subscription Key";
+    key.borderStyle = UITextBorderStyleRoundedRect;
+    key.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+    key.autocorrectionType = UITextAutocorrectionTypeNo;
+    key.smartQuotesType = UITextSmartQuotesTypeNo;
+    key.smartDashesType = UITextSmartDashesTypeNo;
+    key.returnKeyType = UIReturnKeyDone;
+    key.font = [UIFont preferredFontForTextStyle:UITextStyleBody];
+    key.translatesAutoresizingMaskIntoConstraints = NO;
 
-    UIButton *activate=[UIButton buttonWithType:UIButtonTypeSystem];
-    activate.configuration=[UIButtonConfiguration filledButtonConfiguration];
-    activate.configuration.title=@"Activate";
-    activate.configuration.cornerStyle=UIButtonConfigurationCornerStyleCapsule;
+    UIButton *activate = [UIButton buttonWithType:UIButtonTypeSystem];
+    activate.configuration = [UIButtonConfiguration filledButtonConfiguration];
+    activate.configuration.title = @"Activate Subscription";
+    activate.configuration.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    activate.configuration.contentInsets = NSDirectionalEdgeInsetsMake(14, 24, 14, 24);
+    activate.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    activate.translatesAutoresizingMaskIntoConstraints = NO;
 
-    __weak typeof(self) weakSelf=self;
+    UIButton *signOut = [UIButton buttonWithType:UIButtonTypeSystem];
+    signOut.configuration = [UIButtonConfiguration plainButtonConfiguration];
+    signOut.configuration.title = @"Sign Out";
+    signOut.configuration.contentInsets = NSDirectionalEdgeInsetsMake(10, 20, 10, 20);
+    signOut.translatesAutoresizingMaskIntoConstraints = NO;
+
+    __weak typeof(self) weakSelf = self;
     __block void (^activateKey)(void);
     activateKey = ^{
-        NSString *value=[key.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-        if(!value.length){ info.text=@"Enter your Subscription Key."; return; }
-        activate.enabled=NO;
-        key.enabled=NO;
-        info.text=@"Activating…";
-        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary *result,NSError *error){
-            activate.enabled=YES;
-            key.enabled=YES;
-            if(error){ info.text=error.localizedDescription; return; }
+        NSString *value = [key.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (!value.length) {
+            info.text = @"Enter your Subscription Key.";
+            [key becomeFirstResponder];
+            return;
+        }
 
-            NSString *expires=[result[@"expires_at"] isKindOfClass:NSString.class]?result[@"expires_at"]:nil;
-            if(!expires.length){ info.text=@"Subscription response did not include an expiry date."; return; }
+        [key resignFirstResponder];
+        activate.enabled = NO;
+        key.enabled = NO;
+        info.text = @"Activating subscription…";
+
+        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary *result, NSError *error) {
+            activate.enabled = YES;
+            key.enabled = YES;
+            if (error) {
+                info.text = error.localizedDescription;
+                return;
+            }
+
+            NSString *expires = [result[@"expires_at"] isKindOfClass:NSString.class] ? result[@"expires_at"] : nil;
+            if (!expires.length) {
+                info.text = @"Subscription response did not include an expiry date.";
+                return;
+            }
 
             [[NSUserDefaults standardUserDefaults] setObject:expires forKey:@"ZENSubscriptionExpiresAt"];
             [[NSUserDefaults standardUserDefaults] synchronize];
-            info.text=@"Subscription activated.";
+            info.text = @"Subscription activated.";
 
             dispatch_async(dispatch_get_main_queue(), ^{
-                UIViewController *selfVC=weakSelf;
-                if(!selfVC || !selfVC.view.window) return;
-                Class home=NSClassFromString(@"WQPrismTabController");
-                Class root=NSClassFromString(@"WQRootViewController");
-                UIViewController *vc=home?[home new]:(root?[root new]:nil);
-                if(vc) selfVC.view.window.rootViewController=vc;
+                UIViewController *selfVC = weakSelf;
+                if (!selfVC || !selfVC.view.window) return;
+                Class home = NSClassFromString(@"WQPrismTabController");
+                Class root = NSClassFromString(@"WQRootViewController");
+                UIViewController *vc = home ? [home new] : (root ? [root new] : nil);
+                if (vc) selfVC.view.window.rootViewController = vc;
                 [selfVC.view.window makeKeyAndVisible];
             });
         }];
     };
 
-    [activate addAction:[UIAction actionWithHandler:^(__unused UIAction *a){ activateKey(); }]
-       forControlEvents:UIControlEventTouchUpInside];
-    [key addAction:[UIAction actionWithHandler:^(__unused UIAction *a){ activateKey(); }]
-       forControlEvents:UIControlEventEditingDidEndOnExit];
+    [activate addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        activateKey();
+    }] forControlEvents:UIControlEventTouchUpInside];
 
-    UIStackView *s=[[UIStackView alloc] initWithArrangedSubviews:@[logo,title,info,key,activate]];
-    s.axis=UILayoutConstraintAxisVertical;
-    s.spacing=14;
-    s.translatesAutoresizingMaskIntoConstraints=NO;
-    [self.view addSubview:s];
+    [key addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        activateKey();
+    }] forControlEvents:UIControlEventEditingDidEndOnExit];
 
-    UILayoutGuide *g=self.view.safeAreaLayoutGuide;
+    [signOut addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
+        [[ZENAuthService shared] signOut];
+        UIWindow *window = weakSelf.view.window;
+        Class login = NSClassFromString(@"ZENLoginViewController");
+        if (window && login) {
+            window.rootViewController = [[UINavigationController alloc] initWithRootViewController:[login new]];
+            [window makeKeyAndVisible];
+        }
+    }] forControlEvents:UIControlEventTouchUpInside];
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[logo, title, info, key, activate, signOut]];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.spacing = 16;
+    stack.alignment = UIStackViewAlignmentFill;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:stack];
+
+    UILayoutGuide *g = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [s.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
-        [s.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
-        [s.centerYAnchor constraintEqualToAnchor:g.centerYAnchor]
+        [stack.topAnchor constraintEqualToAnchor:g.topAnchor constant:36],
+        [stack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-24],
+        [key.heightAnchor constraintGreaterThanOrEqualToConstant:52],
+        [activate.heightAnchor constraintGreaterThanOrEqualToConstant:52]
     ]];
 }
 @end
