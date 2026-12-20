@@ -11013,9 +11013,12 @@ static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
 
-    // ZEN currently uses subscription-key access without a visible login screen.
-    // The subscription gate creates an anonymous Supabase session only when
-    // the customer submits a key, so the API still has a real customer UUID.
+    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:@"ZENAuthAccessToken"];
+    if (!token.length) {
+        Class loginClass = NSClassFromString(@"ZENLoginViewController");
+        if (loginClass) return [[UINavigationController alloc] initWithRootViewController:[loginClass new]];
+    }
+
     Class gateClass = NSClassFromString(@"ZENSubscriptionGateViewController");
     if (gateClass) return [[UINavigationController alloc] initWithRootViewController:[gateClass new]];
 
