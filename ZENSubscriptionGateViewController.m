@@ -94,15 +94,7 @@
             [[NSUserDefaults standardUserDefaults] synchronize];
             info.text = @"Subscription activated.";
 
-            dispatch_async(dispatch_get_main_queue(), ^{
-                UIViewController *selfVC = weakSelf;
-                if (!selfVC || !selfVC.view.window) return;
-                Class home = NSClassFromString(@"WQPrismTabController");
-                Class root = NSClassFromString(@"WQRootViewController");
-                UIViewController *vc = home ? [home new] : (root ? [root new] : nil);
-                if (vc) selfVC.view.window.rootViewController = vc;
-                [selfVC.view.window makeKeyAndVisible];
-            });
+            dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf openHome]; });
         }];
     };
 
@@ -117,9 +109,8 @@
     [signOut addAction:[UIAction actionWithHandler:^(__unused UIAction *a) {
         [[ZENAuthService shared] signOut];
         UIWindow *window = weakSelf.view.window;
-        Class login = NSClassFromString(@"ZENLoginViewController");
-        if (window && login) {
-            window.rootViewController = [[UINavigationController alloc] initWithRootViewController:[login new]];
+        if (window) {
+            window.rootViewController = [[UINavigationController alloc] initWithRootViewController:[ZENSubscriptionGateViewController new]];
             [window makeKeyAndVisible];
         }
     }] forControlEvents:UIControlEventTouchUpInside];
@@ -139,5 +130,14 @@
         [key.heightAnchor constraintGreaterThanOrEqualToConstant:52],
         [activate.heightAnchor constraintGreaterThanOrEqualToConstant:52]
     ]];
+
+}
+
+- (void)openHome {
+    UIWindow *window = self.view.window;
+    Class home = NSClassFromString(@"ZENHomeViewController");
+    if (!window || !home) return;
+    window.rootViewController = [[UINavigationController alloc] initWithRootViewController:[home new]];
+    [window makeKeyAndVisible];
 }
 @end
