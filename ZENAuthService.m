@@ -115,7 +115,31 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     }];
 }
 - (void)redeemSubscriptionKey:(NSString *)key completion:(void (^)(NSDictionary *, NSError *))completion {
-    [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
+    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
+    if (token.length) {
+        [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *e) {
+            completion([result isKindOfClass:NSDictionary.class] ? result : nil, e);
+        }];
+        return;
+    }
+
+    // No visible login: create a temporary authenticated Supabase user on
+    // first key activation. Anonymous users use the authenticated role, so
+    // the existing customer API/RLS model continues to work.
+    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(NSDictionary *session, NSError *e) {
+        if (e) {
+            completion(nil, e);
+            return;
+        }
+        NSString *newToken = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
+        if (!newToken.length) {
+            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1003 userInfo:@{NSLocalizedDescriptionKey:@"Unable to create a temporary ZEN session."}]);
+            return;
+        }
+        [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *apiError) {
+            completion([result isKindOfClass:NSDictionary.class] ? result : nil, apiError);
+        }];
+    }];
 }
 - (void)fetchSubscriptionEntitlement:(void (^)(NSDictionary *, NSError *))completion {
     [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
