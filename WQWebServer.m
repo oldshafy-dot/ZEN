@@ -493,7 +493,7 @@ static NSString *WQWebRealPath(NSString *path)
     if (attempt && blockedFor > 0) {
         // Not even looked at: a guess made now must not learn whether it was right.
         [self respond:fd status:429 type:@"text/plain; charset=utf-8"
-                 body:[WQLocalized(@"ZEN: password required.") dataUsingEncoding:NSUTF8StringEncoding]
+                 body:[[WQLocalized(@"WQ Files: password required.") stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"] dataUsingEncoding:NSUTF8StringEncoding]
                  head:isHead extra:@{@"Retry-After": [NSString stringWithFormat:@"%.0f", ceil(blockedFor)]}];
         return;
     }
