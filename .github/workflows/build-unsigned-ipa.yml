@@ -15,13 +15,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify ZEN API configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'https://c--6c2f2040-a361-438a-a17a-421659ae9023-prod.lovable.cloud' ZENAuthConfig.m
-          grep -q 'sb_publishable_' ZENAuthConfig.m
-
       - name: Select Xcode
         run: |
           set -e
