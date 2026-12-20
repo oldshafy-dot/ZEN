@@ -49,7 +49,8 @@ int main(int argc, const char *argv[])
             fsid_t fsid = {{1, 2}};
             NSArray *found = wq_scan_children(fsid, 1, 65536, @[@"/checkpoint-root"], nil, QOS_CLASS_UTILITY, NO,
                 ^(int64_t __unused done, int64_t __unused total, const NSUInteger *__unused counts) {
-                    if ([mode hasSuffix:@"crash"]) _exit(25);
+                    // Crash only after a full chunk has committed. This keeps the fixture deterministic across worker scheduling: prefix-crash must commit the first chunk, while gap-crash commits the later chunk while inode 1 is still blocked.
+                    if ([mode hasSuffix:@"crash"] && done >= 32768) _exit(25);
                 }, nil);
             check([found.firstObject count] == 2, @"resume merges hits without omission or double counting");
             if ([mode isEqual:@"prefix-resume"]) check(atomic_load(&calls) < 33000, @"committed prefix is not re-executed");
