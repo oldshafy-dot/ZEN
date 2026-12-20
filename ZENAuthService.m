@@ -41,6 +41,17 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [task resume];
 }
 
+- (void)refreshAccessToken:(void (^)(NSError *_Nullable error))completion {
+    NSString *refresh = [[NSUserDefaults standardUserDefaults] stringForKey:kZENRefreshToken];
+    if (!refresh.length) {
+        completion([NSError errorWithDomain:@"ZENAuth" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Saved ZEN session has expired."}]);
+        return;
+    }
+    [self requestAuth:@"/token?grant_type=refresh_token" method:@"POST" body:@{@"refresh_token":refresh} completion:^(__unused NSDictionary *json, NSError *error) {
+        completion(error);
+    }];
+}
+
 - (void)requestZENAPI:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable, NSError *_Nullable))completion {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
     if (!token.length) {
@@ -62,6 +73,16 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
             if (error) { completion(nil, error); return; }
             id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+            if (status == 401) {
+                [self refreshAccessToken:^(NSError *refreshError) {
+                    if (refreshError) {
+                        completion(nil, refreshError);
+                    } else {
+                        [self requestZENAPI:path method:method body:body completion:completion];
+                    }
+                }];
+                return;
+            }
             if (status < 200 || status >= 300) {
                 NSString *msg = nil;
                 if ([json isKindOfClass:NSDictionary.class]) {
