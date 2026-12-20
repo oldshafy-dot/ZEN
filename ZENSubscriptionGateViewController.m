@@ -35,7 +35,7 @@
     key.smartQuotesType = UITextSmartQuotesTypeNo;
     key.smartDashesType = UITextSmartDashesTypeNo;
     key.returnKeyType = UIReturnKeyDone;
-    key.font = [UIFont preferredFontForTextStyle:UITextStyleBody];
+    key.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     key.translatesAutoresizingMaskIntoConstraints = NO;
 
     UIButton *activate = [UIButton buttonWithType:UIButtonTypeSystem];
