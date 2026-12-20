@@ -1,5 +1,6 @@
 #import "ZENAuthService.h"
 #import "ZENAuthConfig.h"
+#import <UIKit/UIKit.h>
 
 static NSString *const kZENAccessToken = @"ZENAuthAccessToken";
 static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
@@ -128,17 +129,20 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         return;
     }
 
-    // No visible login: create a temporary authenticated Supabase user on
-    // first key activation. Anonymous users use the authenticated role, so
-    // the existing customer API/RLS model continues to work.
-    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(__unused NSDictionary *session, NSError *e) {
-        if (e) {
-            completion(nil, e);
-            return;
-        }
+    // Subscription-key-only access uses a Supabase anonymous session. The
+    // customer never enters email, password, phone, or OTP.
+    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(NSDictionary *session, NSError *e) {
+        if (e) { completion(nil, e); return; }
         NSString *newToken = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
+        if (!newToken.length && [session[@"access_token"] isKindOfClass:NSString.class]) {
+            [[NSUserDefaults standardUserDefaults] setObject:session[@"access_token"] forKey:kZENAccessToken];
+            if ([session[@"refresh_token"] isKindOfClass:NSString.class])
+                [[NSUserDefaults standardUserDefaults] setObject:session[@"refresh_token"] forKey:kZENRefreshToken];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+            newToken = session[@"access_token"];
+        }
         if (!newToken.length) {
-            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1003 userInfo:@{NSLocalizedDescriptionKey:@"Unable to create a temporary ZEN session."}]);
+            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1003 userInfo:@{NSLocalizedDescriptionKey:@"Anonymous ZEN sign-in is not enabled on the server."}]);
             return;
         }
         [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *apiError) {
@@ -148,6 +152,43 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
 }
 - (void)fetchSubscriptionEntitlement:(void (^)(NSDictionary *, NSError *))completion {
     [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
+}
+- (NSString *)deviceIdentifier {
+    NSString *value = UIDevice.currentDevice.identifierForVendor.UUIDString;
+    return value.length ? value : @"";
+}
+- (void)verifyDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
+    [self requestZENAPI:@"/api/devices/verify" method:@"POST" body:@{@"device_id":deviceID ?: @""} completion:^(id result, NSError *e) {
+        completion([result isKindOfClass:NSDictionary.class] ? result : nil, e);
+    }];
+}
+- (void)restoreActiveSubscription:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
+    if (!self.hasSession) {
+        completion(nil, [NSError errorWithDomain:@"ZENAuth" code:401 userInfo:@{NSLocalizedDescriptionKey:@"No saved ZEN session."}]);
+        return;
+    }
+    [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) {
+        if (e) { completion(nil, e); return; }
+        NSDictionary *account = [result isKindOfClass:NSDictionary.class] ? result : @{};
+        NSDictionary *subscription = [account[@"subscription"] isKindOfClass:NSDictionary.class] ? account[@"subscription"] : nil;
+        NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
+        NSDate *expiry = expires.length ? [[ISO8601DateFormatter new] dateFromString:expires] : nil;
+        if (!expiry || [expiry timeIntervalSinceNow] <= 0) {
+            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:402 userInfo:@{NSLocalizedDescriptionKey:@"Subscription expired. Enter a new Subscription Key."}]);
+            return;
+        }
+        [self verifyDevice:deviceID completion:^(NSDictionary *verification, NSError *verifyError) {
+            if (verifyError) { completion(nil, verifyError); return; }
+            BOOL active = [verification[@"active"] boolValue] && [verification[@"device_active"] boolValue];
+            if (!active) {
+                completion(nil, [NSError errorWithDomain:@"ZENAuth" code:403 userInfo:@{NSLocalizedDescriptionKey:@"This subscription is not active on this device."}]);
+                return;
+            }
+            [[NSUserDefaults standardUserDefaults] setObject:expires forKey:@"ZENSubscriptionExpiresAt"];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+            completion(@{@"account":account, @"verification":verification, @"expires_at":expires}, nil);
+        }];
+    }];
 }
 - (void)migrateDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
     [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
