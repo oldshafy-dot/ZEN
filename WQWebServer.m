@@ -515,7 +515,7 @@ static NSString *WQWebRealPath(NSString *path)
     if (!authorized) {
         if (attempt) usleep(800000);   // slows down guessing
         [self respond:fd status:401 type:@"text/plain; charset=utf-8"
-                 body:[WQLocalized(@"ZEN: password required.") dataUsingEncoding:NSUTF8StringEncoding]
+                 body:[[WQLocalized(@"WQ Files: password required.") stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"] dataUsingEncoding:NSUTF8StringEncoding]
                  head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"WQ Files\", charset=\"UTF-8\""}];
         return;
     }
