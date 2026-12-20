@@ -62,7 +62,12 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
             id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             NSInteger status = [(NSHTTPURLResponse *)response statusCode];
             if (status < 200 || status >= 300) {
-                NSString *msg = [json isKindOfClass:NSDictionary.class] && [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : @"ZEN API request failed.";
+                NSString *msg = nil;
+                if ([json isKindOfClass:NSDictionary.class]) {
+                    msg = [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : nil;
+                    if (!msg.length) msg = [json[@"message"] isKindOfClass:NSString.class] ? json[@"message"] : nil;
+                }
+                if (!msg.length) msg = [NSString stringWithFormat:@"ZEN API request failed (HTTP %ld).", (long)status];
                 completion(nil, [NSError errorWithDomain:@"ZENAPI" code:status userInfo:@{NSLocalizedDescriptionKey:msg}]);
                 return;
             }
