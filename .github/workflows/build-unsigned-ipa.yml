@@ -28,7 +28,8 @@ jobs:
 
       - name: Build ZEN IPA
         run: |
-          chmod +x build.sh
+          set -e
+          chmod +x build.sh tests/*.sh
           WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/ZEN.ipa" ./build.sh
 
       - name: Upload ZEN IPA
