@@ -148,14 +148,14 @@
         cell.accessoryType = UITableViewCellAccessoryNone;
         NSDictionary *subscription = [self.account[@"subscription"] isKindOfClass:NSDictionary.class] ? self.account[@"subscription"] : @{};
         NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
-        NSArray *titles = @[@"Subscription", @"Expires", @"Time remaining", @"Device"];
+        NSArray *accountLabels = @[@"Subscription", @"Expires", @"Time remaining", @"Device"];
         NSArray *values = @[
             [subscription[@"status"] isKindOfClass:NSString.class] ? subscription[@"status"] : @"Inactive",
             expires ?: @"—",
             [self remainingText:expires],
             self.account[@"device"][@"device_id"] ?: @"—"
         ];
-        cell.textLabel.text = titles[indexPath.row];
+        cell.textLabel.text = accountLabels[indexPath.row];
         cell.detailTextLabel.text = values[indexPath.row];
         if (indexPath.row == 3) cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
         return cell;
