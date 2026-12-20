@@ -16,14 +16,12 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
 - (BOOL)isConfigured {
     NSString *base = ZENAuthSupabaseURL();
     NSString *key = ZENAuthSupabaseAnonKey();
-    return base.length && key.length &&
-           ![base containsString:@"YOUR-ZEN-PROJECT"] &&
-           ![key containsString:@"YOUR_SUPABASE"];
+    return base.length && key.length && ![base containsString:@"YOUR-ZEN-PROJECT"] && ![key containsString:@"YOUR_SUPABASE"];
 }
 
 - (void)requestAuth:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(NSDictionary *, NSError *))completion {
     if (![self isConfigured]) {
-        completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1001 userInfo:@{NSLocalizedDescriptionKey:@"ZEN authentication is not configured. Add the Supabase project URL and publishable key."}]);
+        completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1001 userInfo:@{NSLocalizedDescriptionKey:@"ZEN authentication is not configured."}]);
         return;
     }
     NSURL *url = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingFormat:@"/auth/v1%@", path]];
@@ -34,34 +32,31 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
     if (token.length) [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     if (body) r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
-
-    [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self finishAuthResponse:data response:response error:error completion:completion];
         });
-    }].resume;
+    }];
+    [task resume];
 }
 
-- (void)requestZENAPI:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable result, NSError *_Nullable error))completion {
+- (void)requestZENAPI:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable, NSError *_Nullable))completion {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
     if (!token.length) {
         completion(nil, [NSError errorWithDomain:@"ZENAPI" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Please sign in again."}]);
         return;
     }
-
     NSURL *url = [NSURL URLWithString:[ZENAPIBaseURL() stringByAppendingString:path]];
     if (!url) {
         completion(nil, [NSError errorWithDomain:@"ZENAPI" code:1001 userInfo:@{NSLocalizedDescriptionKey:@"Invalid ZEN API URL."}]);
         return;
     }
-
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
     r.HTTPMethod = method;
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     if (body) r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
-
-    [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error) { completion(nil, error); return; }
             id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
@@ -73,7 +68,8 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
             }
             completion(json, nil);
         });
-    }].resume;
+    }];
+    [task resume];
 }
 
 - (void)finishAuthResponse:(NSData *)data response:(NSURLResponse *)response error:(NSError *)error completion:(void (^)(NSDictionary *, NSError *))completion {
@@ -106,7 +102,7 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [self requestAuth:@"/signup" method:@"POST" body:@{@"email":email, @"password":password} completion:completion];
 }
 - (void)sendPhoneOTP:(NSString *)phone completion:(void (^)(NSError *))completion {
-    [self requestAuth:@"/otp" method:@"POST" body:@{@"phone":phone} completion:^(NSDictionary *s, NSError *e) { completion(e); }];
+    [self requestAuth:@"/otp" method:@"POST" body:@{@"phone":phone} completion:^(NSDictionary *s, NSError *e) { (void)s; completion(e); }];
 }
 - (void)verifyPhoneOTP:(NSString *)phone token:(NSString *)token completion:(void (^)(NSDictionary *, NSError *))completion {
     [self requestAuth:@"/verify" method:@"POST" body:@{@"phone":phone, @"token":token, @"type":@"sms"} completion:completion];
@@ -119,40 +115,21 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     }];
 }
 - (void)redeemSubscriptionKey:(NSString *)key completion:(void (^)(NSDictionary *, NSError *))completion {
-    [self currentUserID:^(NSString *userID, NSError *error) {
-        if (error) { completion(nil, error); return; }
-        [self requestREST:@"/rpc/redeem_subscription_key" method:@"POST" body:@{@"p_customer_id":userID, @"p_key":key} completion:^(id result, NSError *e) {
-            completion([result isKindOfClass:NSDictionary.class] ? result : ([result isKindOfClass:NSArray.class] ? [result firstObject] : nil), e);
-        }];
-    }];
+    [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)fetchSubscriptionEntitlement:(void (^)(NSDictionary *, NSError *))completion {
-    [self currentUserID:^(NSString *userID, NSError *error) {
-        if (error) { completion(nil, error); return; }
-        [self requestREST:@"/rpc/get_customer_entitlement" method:@"POST" body:@{@"p_customer_id":userID} completion:^(id result, NSError *e) {
-            completion([result isKindOfClass:NSDictionary.class] ? result : ([result isKindOfClass:NSArray.class] ? [result firstObject] : nil), e);
-        }];
-    }];
+    [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)migrateDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
-    [self currentUserID:^(NSString *userID, NSError *error) {
-        if (error) { completion(nil, error); return; }
-        [self requestREST:@"/rpc/migrate_customer_device" method:@"POST" body:@{@"p_customer_id":userID, @"p_new_device_id":deviceID} completion:^(id result, NSError *e) {
-            completion([result isKindOfClass:NSDictionary.class] ? result : ([result isKindOfClass:NSArray.class] ? [result firstObject] : nil), e);
-        }];
-    }];
+    [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)fetchCategories:(void (^)(NSArray *, NSError *))completion {
-    [self requestREST:@"/categories?active=eq.true&order=created_at.desc" method:@"GET" body:nil completion:^(id result, NSError *error) {
-        completion([result isKindOfClass:NSArray.class] ? result : nil, error);
-    }];
+    [self requestZENAPI:@"/api/categories" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSArray.class] ? result : nil, e); }];
 }
 - (void)fetchTargetsForCategory:(NSString *)categoryID completion:(void (^)(NSArray *, NSError *))completion {
-    NSString *escaped = [categoryID stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet];
-    NSString *path = [NSString stringWithFormat:@"/targets?category_id=eq.%@&active=eq.true&order=created_at.desc", escaped ?: @""];
-    [self requestREST:path method:@"GET" body:nil completion:^(id result, NSError *error) {
-        completion([result isKindOfClass:NSArray.class] ? result : nil, error);
-    }];
+    NSString *escaped = [categoryID stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
+    NSString *path = [NSString stringWithFormat:@"/api/categories/%@/targets", escaped ?: @""];
+    [self requestZENAPI:path method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSArray.class] ? result : nil, e); }];
 }
 - (void)signOut {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
