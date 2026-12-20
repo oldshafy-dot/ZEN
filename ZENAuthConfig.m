@@ -1,5 +1,3 @@
-# ZEN uses the Lovable Cloud Supabase project for customer authentication and entitlement APIs.
-# This is a publishable client key, not a service-role/secret key.
 #import "ZENAuthConfig.h"
 
 NSString *ZENAuthSupabaseURL(void)
