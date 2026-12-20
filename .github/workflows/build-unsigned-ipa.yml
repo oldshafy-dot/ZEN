@@ -11,9 +11,6 @@ permissions:
 jobs:
   build-ipa:
     runs-on: xcode-27
-    env:
-      ZEN_SUPABASE_URL: ${{ secrets.ZEN_SUPABASE_URL }}
-      ZEN_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ZEN_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,22 +19,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${ZEN_SUPABASE_URL}" || { echo "Missing GitHub secret ZEN_SUPABASE_URL"; exit 1; }
-          test -n "${ZEN_SUPABASE_PUBLISHABLE_KEY}" || { echo "Missing GitHub secret ZEN_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
-
-      - name: Inject ZEN Supabase configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          p = Path("ZENAuthConfig.m")
-          s = p.read_text()
-          s = s.replace("https://YOUR-ZEN-PROJECT.supabase.co", os.environ["ZEN_SUPABASE_URL"])
-          s = s.replace("YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY", os.environ["ZEN_SUPABASE_PUBLISHABLE_KEY"])
-          p.write_text(s)
-          PY
+          grep -q 'https://c--6c2f2040-a361-438a-a17a-421659ae9023-prod.lovable.cloud' ZENAuthConfig.m
+          grep -q 'sb_publishable_' ZENAuthConfig.m
 
       - name: Select Xcode
         run: |
