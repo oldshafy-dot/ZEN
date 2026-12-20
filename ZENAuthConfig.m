@@ -12,6 +12,11 @@ NSString *ZENAuthSupabaseAnonKey(void)
     return @"sb_publishable_6eMsb1wYof_uh2eGcoUmwQ_mEyrQ_Nk";
 }
 
+NSString *ZENAPIBaseURL(void)
+{
+    return @"https://api-zendashboard.lovable.app";
+}
+
 NSString *ZENAuthRedirectScheme(void)
 {
     return @"zen";
