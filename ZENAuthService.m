@@ -42,19 +42,23 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     }].resume;
 }
 
-- (void)requestREST:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable result, NSError *_Nullable error))completion {
-    if (![self isConfigured]) {
-        completion(nil, [NSError errorWithDomain:@"ZENAPI" code:1001 userInfo:@{NSLocalizedDescriptionKey:@"ZEN API is not configured. Add the Supabase project URL and publishable key."}]);
+- (void)requestZENAPI:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable result, NSError *_Nullable error))completion {
+    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
+    if (!token.length) {
+        completion(nil, [NSError errorWithDomain:@"ZENAPI" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Please sign in again."}]);
         return;
     }
-    NSURL *url = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingFormat:@"/rest/v1%@", path]];
+
+    NSURL *url = [NSURL URLWithString:[ZENAPIBaseURL() stringByAppendingString:path]];
+    if (!url) {
+        completion(nil, [NSError errorWithDomain:@"ZENAPI" code:1001 userInfo:@{NSLocalizedDescriptionKey:@"Invalid ZEN API URL."}]);
+        return;
+    }
+
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
     r.HTTPMethod = method;
-    [r setValue:ZENAuthSupabaseAnonKey() forHTTPHeaderField:@"apikey"];
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [r setValue:@"return=representation" forHTTPHeaderField:@"Prefer"];
-    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
-    if (token.length) [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
     if (body) r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
 
     [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
@@ -63,8 +67,7 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
             id json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
             NSInteger status = [(NSHTTPURLResponse *)response statusCode];
             if (status < 200 || status >= 300) {
-                NSString *msg = [json isKindOfClass:NSDictionary.class] ? json[@"message"] : nil;
-                if (![msg isKindOfClass:NSString.class] || !msg.length) msg = @"ZEN API request failed.";
+                NSString *msg = [json isKindOfClass:NSDictionary.class] && [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : @"ZEN API request failed.";
                 completion(nil, [NSError errorWithDomain:@"ZENAPI" code:status userInfo:@{NSLocalizedDescriptionKey:msg}]);
                 return;
             }
