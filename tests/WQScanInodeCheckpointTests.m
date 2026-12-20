@@ -13,10 +13,10 @@ ssize_t WQFixtureGetPath(char *buffer, size_t size, fsid_t *fsid, uint64_t inode
 {
     (void)fsid;
     atomic_fetch_add(&calls, 1);
-    if (([mode isEqual:@"prefix-crash"] && inode == 32769) || ([mode isEqual:@"gap-crash"] && inode == 1)) {
+    if (([mode isEqual:@"prefix-crash"] && inode >= 32769) || ([mode isEqual:@"gap-crash"] && inode == 1)) {
         // Let the other worker commit its chunk; the process is then killed.
         dispatch_semaphore_t gate = dispatch_semaphore_create(0);
-        dispatch_semaphore_wait(gate, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+        dispatch_semaphore_wait(gate, DISPATCH_TIME_FOREVER);
     }
     if ([mode isEqual:@"prefix-resume"] && inode > 1 && inode < 32769) {
         fprintf(stderr, "FAIL: committed prefix was scanned again\n"); _exit(2);
