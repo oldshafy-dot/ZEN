@@ -11013,12 +11013,8 @@ static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
 
-    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:@"ZENAuthAccessToken"];
-    if (!token.length) {
-        Class loginClass = NSClassFromString(@"ZENLoginViewController");
-        if (loginClass) return [[UINavigationController alloc] initWithRootViewController:[loginClass new]];
-    }
-
+    // ZEN customer access is subscription-key-only. The gate restores and
+    // server-verifies any saved session before showing App Data.
     Class gateClass = NSClassFromString(@"ZENSubscriptionGateViewController");
     if (gateClass) return [[UINavigationController alloc] initWithRootViewController:[gateClass new]];
 
