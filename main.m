@@ -10473,7 +10473,6 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     UILabel *by = [UILabel new];
     by.text = [WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
                info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag())
-               stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"];
                info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
