@@ -10472,8 +10472,8 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
     UILabel *by = [UILabel new];
     by.text = [WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
-               info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag())
-               info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
+               [[NSBundle mainBundle] infoDictionary][@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag())
+               stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"];
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
 
