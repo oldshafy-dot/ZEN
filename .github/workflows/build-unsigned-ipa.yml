@@ -1,0 +1,63 @@
+name: Build ZEN unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: xcode-27
+    env:
+      ZEN_SUPABASE_URL: ${{ secrets.ZEN_SUPABASE_URL }}
+      ZEN_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ZEN_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify ZEN API configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ZEN_SUPABASE_URL}" || { echo "Missing GitHub secret ZEN_SUPABASE_URL"; exit 1; }
+          test -n "${ZEN_SUPABASE_PUBLISHABLE_KEY}" || { echo "Missing GitHub secret ZEN_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+
+      - name: Inject ZEN Supabase configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path("ZENAuthConfig.m")
+          s = p.read_text()
+          s = s.replace("https://YOUR-ZEN-PROJECT.supabase.co", os.environ["ZEN_SUPABASE_URL"])
+          s = s.replace("YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY", os.environ["ZEN_SUPABASE_PUBLISHABLE_KEY"])
+          p.write_text(s)
+          PY
+
+      - name: Select Xcode
+        run: |
+          set -e
+          if [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          else
+            sudo xcode-select -s /Applications/Xcode_27.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build ZEN IPA
+        run: |
+          chmod +x build.sh
+          WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/ZEN.ipa" ./build.sh
+
+      - name: Upload ZEN IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZEN-unsigned-IPA
+          path: ZEN.ipa
+          if-no-files-found: error
