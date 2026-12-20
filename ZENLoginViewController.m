@@ -173,7 +173,7 @@
     self.verifyOTP.enabled = NO;
     self.message.text = @"Verifying OTP…";
 
-    [[ZENAuthService shared] verifyPhoneOTP:self.phone.text token:self.otp.text completion:^(NSDictionary *session, NSError *error) {
+    [[ZENAuthService shared] verifyPhoneOTP:self.phone.text token:self.otp.text completion:^(__unused NSDictionary *session, NSError *error) {
         self.verifyOTP.enabled = YES;
         [self finish:session error:error];
     }];
