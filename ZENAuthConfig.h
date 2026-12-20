@@ -6,3 +6,4 @@
 FOUNDATION_EXPORT NSString *ZENAuthSupabaseURL(void);
 FOUNDATION_EXPORT NSString *ZENAuthSupabaseAnonKey(void);
 FOUNDATION_EXPORT NSString *ZENAuthRedirectScheme(void);
+FOUNDATION_EXPORT NSString *ZENAPIBaseURL(void);
