@@ -5877,7 +5877,7 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
 - (NSString *)fullLog
 {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    return WQLocalizedFormat(@"ZEN %@ (%@)\n%@\n\n%@",
+    return [WQLocalizedFormat(@"WQ Files %@ (%@)\n%@\n\n%@",];
             info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag(), wq_device_line(), wq_log_text());
 }
 
@@ -10471,7 +10471,7 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
     UILabel *by = [UILabel new];
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    by.text = WQLocalizedFormat(@"ZEN %@ (%@) by kolbicz",
+    by.text = [WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",];
                info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
@@ -11052,7 +11052,7 @@ static BOOL wq_crashed_last_run_take(void);
         // Once the first screen is up; a report nobody hears of helps nobody.
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             UIViewController *top = wq_top_view_controller();
-            if (top) wq_alert(top, @"ZEN Quit Unexpectedly",
+            if (top) wq_alert(top, [WQLocalized(@"WQ Files Quit Unexpectedly") stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"],
                               @"The last run ended in a crash. The crash report is in the Log. Sharing it in a GitHub issue helps to get the cause fixed.");
         });
     }
