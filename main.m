@@ -5877,8 +5877,9 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
 - (NSString *)fullLog
 {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    return [WQLocalizedFormat(@"WQ Files %@ (%@)\n%@\n\n%@",];
-            info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag(), wq_device_line(), wq_log_text());
+    return [WQLocalizedFormat(@"WQ Files %@ (%@)\n%@\n\n%@",
+             info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag(), wq_device_line(), wq_log_text())
+            stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"];
 }
 
 - (void)viewWillAppear:(BOOL)animated
@@ -10470,8 +10471,9 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
 {
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
     UILabel *by = [UILabel new];
-    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    by.text = [WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",];
+    by.text = [WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
+               info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag())
+               stringByReplacingOccurrencesOfString:@"WQ Files" withString:@"ZEN"];
                info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
