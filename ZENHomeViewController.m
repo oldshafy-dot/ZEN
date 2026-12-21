@@ -238,11 +238,22 @@
 
     NSDictionary *target = self.targets[indexPath.row];
     NSString *name = [target[@"name"] isKindOfClass:NSString.class] ? target[@"name"] : @"Target";
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:name
-        message:@"Target selected. The server has verified your subscription and device. File application is handled by the app's supported data flow."
-        preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    self.status.text = [NSString stringWithFormat:@"Applying %@…", name];
+    self.table.userInteractionEnabled = NO;
+    __weak typeof(self) weakSelf = self;
+    [[ZENAuthService shared] verifyDevice:[ZENAuthService shared].deviceIdentifier completion:^(NSDictionary *verification, NSError *verifyError) {
+        if (verifyError) { weakSelf.table.userInteractionEnabled = YES; weakSelf.status.text = verifyError.localizedDescription; return; }
+        BOOL inactive = ([verification[@"active"] respondsToSelector:@selector(boolValue)] && ![verification[@"active"] boolValue]) || ([verification[@"device_active"] respondsToSelector:@selector(boolValue)] && ![verification[@"device_active"] boolValue]);
+        if (inactive) { weakSelf.table.userInteractionEnabled = YES; weakSelf.status.text = @"This subscription is not active on this device."; return; }
+        [[ZENAuthService shared] applyReplacementForTarget:target completion:^(NSString *destinationPath, NSError *applyError) {
+            weakSelf.table.userInteractionEnabled = YES;
+            if (applyError) { weakSelf.status.text = applyError.localizedDescription; return; }
+            weakSelf.status.text = @"Replacement applied successfully.";
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Applied" message:[NSString stringWithFormat:@"%@ was downloaded and replaced in ZEN's supported app-data folder.\n\n%@", name, destinationPath] preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [weakSelf presentViewController:alert animated:YES completion:nil];
+        }];
+    }];
 }
 
 @end
