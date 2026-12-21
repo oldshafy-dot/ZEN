@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "ZENAuthService.h"
 
 @interface ZENHomeViewController : UIViewController <UIDocumentPickerDelegate>
@@ -261,7 +262,7 @@
         self.table.userInteractionEnabled = YES;
         return;
     }
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[@"public.data"] inMode:UIDocumentPickerModeOpen];
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[[UTType dataContentType]]];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     objc_setAssociatedObject(picker, @"ZENDownloadedPath", downloadedPath, OBJC_ASSOCIATION_COPY_NONATOMIC);
