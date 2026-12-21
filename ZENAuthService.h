@@ -9,6 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)signUpWithEmail:(NSString *)email password:(NSString *)password completion:(void (^)(NSDictionary *_Nullable session, NSError *_Nullable error))completion;
 - (void)sendPhoneOTP:(NSString *)phone completion:(void (^)(NSError *_Nullable error))completion;
 - (void)verifyPhoneOTP:(NSString *)phone token:(NSString *)token completion:(void (^)(NSDictionary *_Nullable session, NSError *_Nullable error))completion;
+- (void)exchangeOAuthCode:(NSString *)code completion:(void (^)(NSDictionary *_Nullable session, NSError *_Nullable error))completion;
 
 - (void)currentUserID:(void (^)(NSString *_Nullable userID, NSError *_Nullable error))completion;
 - (void)redeemSubscriptionKey:(NSString *)key completion:(void (^)(NSDictionary *_Nullable result, NSError *_Nullable error))completion;
