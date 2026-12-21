@@ -255,7 +255,7 @@
     }];
 }
 
-@end- (void)presentReplacementPickerForDownloadedPath:(NSString *)downloadedPath targetName:(NSString *)targetName {
+- (void)presentReplacementPickerForDownloadedPath:(NSString *)downloadedPath targetName:(NSString *)targetName {
     if (!downloadedPath.length) {
         self.status.text = @"Replacement file is missing.";
         self.table.userInteractionEnabled = YES;
@@ -309,9 +309,6 @@
     self.table.userInteractionEnabled = YES;
     self.status.text = @"Replacement cancelled.";
 }
-
-@end
-
 
 @end
 
