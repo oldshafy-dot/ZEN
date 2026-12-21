@@ -3,6 +3,15 @@
 #import "ZENAuthService.h"
 
 @interface ZENHomeViewController : UIViewController <UIDocumentPickerDelegate>
+@interface ZENHomeViewController () <UITableViewDelegate, UITableViewDataSource>
+@property(nonatomic,strong) UISegmentedControl *tabs;
+@property(nonatomic,strong) UITableView *table;
+@property(nonatomic,strong) UILabel *status;
+@property(nonatomic,strong) NSArray *categories;
+@property(nonatomic,strong) NSArray *targets;
+@property(nonatomic,strong) NSDictionary *account;
+@property(nonatomic,strong) NSTimer *timer;
+
 - (void)presentReplacementPickerForDownloadedPath:(NSString *)downloadedPath targetName:(NSString *)targetName {
     if (!downloadedPath.length) {
         self.status.text = @"Replacement file is missing.";
@@ -60,14 +69,7 @@
 
 @end
 
-@interface ZENHomeViewController () <UITableViewDelegate, UITableViewDataSource>
-@property(nonatomic,strong) UISegmentedControl *tabs;
-@property(nonatomic,strong) UITableView *table;
-@property(nonatomic,strong) UILabel *status;
-@property(nonatomic,strong) NSArray *categories;
-@property(nonatomic,strong) NSArray *targets;
-@property(nonatomic,strong) NSDictionary *account;
-@property(nonatomic,strong) NSTimer *timer;
+
 @end
 
 @implementation ZENHomeViewController
