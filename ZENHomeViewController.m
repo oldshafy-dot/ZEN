@@ -151,12 +151,13 @@
     if (self.tabs.selectedSegmentIndex == 1) {
         cell.accessoryType = UITableViewCellAccessoryNone;
         NSDictionary *subscription = [self.account[@"subscription"] isKindOfClass:NSDictionary.class] ? self.account[@"subscription"] : @{};
+        NSDictionary *device = [self.account[@"device"] isKindOfClass:NSDictionary.class] ? self.account[@"device"] : @{};
         NSArray *accountLabels = @[@"Subscription", @"Expires", @"Time remaining", @"Device"];
         NSArray *values = @[
             [subscription[@"status"] isKindOfClass:NSString.class] ? subscription[@"status"] : @"Inactive",
             [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : @"—",
             [self remainingText:[subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil],
-            self.account[@"device"][@"device_id"] ?: @"—"
+            [device[@"device_id"] isKindOfClass:NSString.class] ? device[@"device_id"] : @"—"
         ];
         cell.textLabel.text = accountLabels[indexPath.row];
         cell.detailTextLabel.text = values[indexPath.row];
