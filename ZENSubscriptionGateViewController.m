@@ -2,19 +2,17 @@
 #import "ZENAuthService.h"
 #import <QuartzCore/QuartzCore.h>
 
+@interface ZENSubscriptionGateViewController ()
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic) BOOL restoreInProgress;
+@end
+
 @implementation ZENSubscriptionGateViewController
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.title = @"Subscription Key";
-
-    // TEMPORARY TEST MODE: skip the subscription-key screen so the app
-    // opens directly into Home. Key activation will be restored later.
-    __weak typeof(self) startupSelf = self;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [startupSelf openHome];
-    });
 
     UILabel *logo = [UILabel new];
     logo.text = @"ZEN";
@@ -34,6 +32,7 @@
     info.numberOfLines = 0;
     info.textAlignment = NSTextAlignmentCenter;
     info.adjustsFontForContentSizeCategory = YES;
+    self.statusLabel = info;
 
     UITextField *key = [UITextField new];
     key.placeholder = @"Subscription Key";
@@ -129,6 +128,31 @@
         [key.heightAnchor constraintGreaterThanOrEqualToConstant:52],
         [activate.heightAnchor constraintGreaterThanOrEqualToConstant:52]
     ]];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (self.restoreInProgress || !ZENAuthService.shared.hasSession) return;
+
+    self.restoreInProgress = YES;
+    self.statusLabel.text = @"Restoring your subscription…";
+
+    NSString *deviceID = ZENAuthService.shared.deviceIdentifier;
+    [ZENAuthService.shared restoreActiveSubscription:deviceID completion:^(NSDictionary *result, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.restoreInProgress = NO;
+            if (!error) {
+                [self openHome];
+                return;
+            }
+
+            // Never sign the user out just because device/subscription verification
+            // failed. The saved session remains available for retry or re-auth.
+            self.statusLabel.text = error.code == 403
+                ? @"This subscription is not active on this device. Enter your Subscription Key to activate it."
+                : error.localizedDescription;
+        });
+    }];
 }
 
 - (void)openHome {
