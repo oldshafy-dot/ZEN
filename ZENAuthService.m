@@ -234,6 +234,8 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)fetchCategories:(void (^)(NSArray *, NSError *))completion {
+    // TEMPORARY UI TEST MODE: categories still use the real API/session, but the
+    // device-active gate is not re-checked here. Re-enable the normal gate later.
     [self requestZENAPI:@"/api/categories" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSArray.class] ? result : e ? nil : @[] , e); }];
 }
 - (void)fetchTargetsForCategory:(NSString *)categoryID completion:(void (^)(NSArray *, NSError *))completion {
