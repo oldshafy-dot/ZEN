@@ -9,12 +9,12 @@
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.title = @"Subscription Key";
 
+    // TEMPORARY TEST MODE: skip the subscription-key screen so the app
+    // opens directly into Home. Key activation will be restored later.
     __weak typeof(self) startupSelf = self;
-    [[ZENAuthService shared] restoreActiveSubscription:[ZENAuthService shared].deviceIdentifier completion:^(__unused NSDictionary *result, NSError *error) {
-        if (!error) {
-            [startupSelf openHome];
-        }
-    }];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [startupSelf openHome];
+    });
 
     UILabel *logo = [UILabel new];
     logo.text = @"ZEN";
