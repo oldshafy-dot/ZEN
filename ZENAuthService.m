@@ -47,9 +47,23 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         completion([NSError errorWithDomain:@"ZENAuth" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Saved ZEN session has expired."}]);
         return;
     }
-    [self requestAuth:@"/token?grant_type=refresh_token" method:@"POST" body:@{@"refresh_token":refresh} completion:^(__unused NSDictionary *json, NSError *error) {
-        completion(error);
+    // A refresh request must not send the expired access token as Authorization.
+    // requestAuth normally attaches the saved access token, which can make
+    // Supabase reject the refresh before it evaluates the refresh token.
+    NSURL *url = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingString:@"/auth/v1/token?grant_type=refresh_token"]];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
+    r.HTTPMethod = @"POST";
+    [r setValue:ZENAuthSupabaseAnonKey() forHTTPHeaderField:@"apikey"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"refresh_token":refresh} options:0 error:nil];
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self finishAuthResponse:data response:response error:networkError completion:^(__unused NSDictionary *json, NSError *error) {
+                completion(error);
+            }];
+        });
     }];
+    [task resume];
 }
 
 - (void)requestZENAPI:(NSString *)path method:(NSString *)method body:(NSDictionary *)body completion:(void (^)(id _Nullable, NSError *_Nullable))completion {
