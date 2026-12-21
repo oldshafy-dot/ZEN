@@ -262,7 +262,7 @@
         self.table.userInteractionEnabled = YES;
         return;
     }
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[[UTType dataContentType]]];
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[[UTType dataType]]];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     objc_setAssociatedObject(picker, @"ZENDownloadedPath", downloadedPath, OBJC_ASSOCIATION_COPY_NONATOMIC);
