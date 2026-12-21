@@ -76,33 +76,14 @@
 }
 
 - (void)loadData {
-    // TEMPORARY LOCAL UI TEST MODE: keep the real API/device authorization intact,
-    // but provide sample categories so the UI can be tested without an active device binding.
-    self.status.text = @"Loading ZEN…";
-    self.account = @{@"subscription": @{@"status": @"TEST MODE", @"expires_at": @""}, @"device": @{@"device_id": @"Local test device"}};
-    self.categories = @[
-        @{@"id": @"test-category-1", @"name": @"Category 1", @"description": @"Local UI test category"},
-        @{@"id": @"test-category-2", @"name": @"Category 2", @"description": @"Local UI test category"},
-        @{@"id": @"test-category-3", @"name": @"Category 3", @"description": @"Local UI test category"}
-    ];
-    self.targets = nil;
-    self.status.text = @"TEST MODE — sample categories";
-    [self.table reloadData];
-    return;
-
     self.status.text = @"Loading ZEN…";
     __weak typeof(self) weakSelf = self;
-
-    // Subscription/device restore is handled by the gate before Home is shown.
-    // Do not immediately run restore again here; a second verification can race
-    // the freshly restored session and incorrectly send the user back to the key screen.
     [[ZENAuthService shared] fetchSubscriptionEntitlement:^(NSDictionary *account, NSError *accountError) {
         if (accountError) {
             weakSelf.status.text = accountError.localizedDescription;
             return;
         }
         weakSelf.account = account;
-
         [[ZENAuthService shared] fetchCategories:^(NSArray *categories, NSError *categoryError) {
             if (categoryError) {
                 weakSelf.status.text = categoryError.localizedDescription;
@@ -115,7 +96,6 @@
         }];
     }];
 }
-
 - (void)loadAccount {
     [[ZENAuthService shared] fetchSubscriptionEntitlement:^(NSDictionary *result, NSError *error) {
         if (!error) {
