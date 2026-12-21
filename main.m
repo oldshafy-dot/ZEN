@@ -42,6 +42,7 @@
 #import "WQMediaStream.h"
 #import "WQInspector.h"
 #import "WQCrash.h"
+#import "ZENAuthService.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -11013,10 +11014,14 @@ static UIViewController *wq_make_root_view_controller(void)
 {
     if (!wq_ios_supported()) return [WQUnsupportedViewController new];
 
-    // ZEN customer access is subscription-key-only. The gate restores and
-    // server-verifies any saved session before showing App Data.
+    // ZEN login is required before subscription activation. A saved session
+    // goes to the subscription-key gate; a new install goes to Email/Phone/Google.
+    Class loginClass = NSClassFromString(@"ZENLoginViewController");
     Class gateClass = NSClassFromString(@"ZENSubscriptionGateViewController");
-    if (gateClass) return [[UINavigationController alloc] initWithRootViewController:[gateClass new]];
+    if (loginClass && ![ZENAuthService.shared hasSession])
+        return [[UINavigationController alloc] initWithRootViewController:[loginClass new]];
+    if (gateClass)
+        return [[UINavigationController alloc] initWithRootViewController:[gateClass new]];
 
     if (wq_prism_enabled()) return [WQPrismTabController new];
     return [[WQNavigationController alloc] initWithRootViewController:[WQRootViewController new]];
@@ -11072,6 +11077,28 @@ static BOOL wq_crashed_last_run_take(void);
 {
     for (UIOpenURLContext *context in contexts) {
         NSURL *url = context.URL;
+        if ([[url.scheme lowercaseString] isEqualToString:@"zen"] && [[url.host lowercaseString] isEqualToString:@"auth"]) {
+            NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+            NSString *code = nil;
+            for (NSURLQueryItem *item in components.queryItems) {
+                if ([item.name isEqualToString:@"code"]) { code = item.value; break; }
+            }
+            if (code.length) {
+                [[ZENAuthService shared] exchangeOAuthCode:code completion:^(NSDictionary *session, NSError *error) {
+                    UIWindow *window = self.window;
+                    if (!window) return;
+                    Class gateClass = NSClassFromString(@"ZENSubscriptionGateViewController");
+                    if (!error && gateClass) {
+                        window.rootViewController = [[UINavigationController alloc] initWithRootViewController:[gateClass new]];
+                        [window makeKeyAndVisible];
+                    } else if (error) {
+                        UIViewController *top = wq_top_view_controller();
+                        if (top) wq_alert(top, @"Google sign-in failed", error.localizedDescription);
+                    }
+                }];
+            }
+            continue;
+        }
         if (!url.isFileURL) continue;
         NSString *ext = url.pathExtension.lowercaseString;
         if ([ext isEqualToString:@"wqtheme"])
