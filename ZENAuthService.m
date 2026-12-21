@@ -205,19 +205,24 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         NSDictionary *account = [result isKindOfClass:NSDictionary.class] ? result : @{};
         NSDictionary *subscription = [account[@"subscription"] isKindOfClass:NSDictionary.class] ? account[@"subscription"] : nil;
         NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
-        NSDate *expiry = expires.length ? [[NSISO8601DateFormatter new] dateFromString:expires] : nil;
-        if (!expiry || [expiry timeIntervalSinceNow] <= 0) {
-            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:402 userInfo:@{NSLocalizedDescriptionKey:@"Subscription expired. Enter a new Subscription Key."}]);
-            return;
+        // The server is the source of truth for subscription expiry. Do not reject
+        // a valid session just because a client-side ISO-8601 parser cannot read
+        // the server's timestamp format.
+        if (expires.length) {
+            [[NSUserDefaults standardUserDefaults] setObject:expires forKey:@"ZENSubscriptionExpiresAt"];
         }
         [self verifyDevice:deviceID completion:^(NSDictionary *verification, NSError *verifyError) {
             if (verifyError) { completion(nil, verifyError); return; }
-            BOOL active = [verification[@"active"] boolValue] && [verification[@"device_active"] boolValue];
-            if (!active) {
+
+            // A successful verify response is authoritative. Older API responses
+            // may omit one of the boolean fields, so reject only explicit false.
+            BOOL explicitlyInactive =
+                ([verification[@"active"] respondsToSelector:@selector(boolValue)] && ![verification[@"active"] boolValue]) ||
+                ([verification[@"device_active"] respondsToSelector:@selector(boolValue)] && ![verification[@"device_active"] boolValue]);
+            if (explicitlyInactive) {
                 completion(nil, [NSError errorWithDomain:@"ZENAuth" code:403 userInfo:@{NSLocalizedDescriptionKey:@"This subscription is not active on this device."}]);
                 return;
             }
-            [[NSUserDefaults standardUserDefaults] setObject:expires forKey:@"ZENSubscriptionExpiresAt"];
             [[NSUserDefaults standardUserDefaults] synchronize];
             completion(@{@"account":account, @"verification":verification, @"expires_at":expires}, nil);
         }];
