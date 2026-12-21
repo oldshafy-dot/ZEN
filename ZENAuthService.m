@@ -238,6 +238,80 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         completion(@[], nil);
     }];
 }
+
+- (void)applyReplacementForTarget:(NSDictionary *)target completion:(void (^)(NSString *, NSError *))completion {
+    NSString *targetID = [target[@"id"] isKindOfClass:NSString.class] ? target[@"id"] : nil;
+    NSString *filename = [target[@"target_filename"] isKindOfClass:NSString.class] ? target[@"target_filename"] : nil;
+    if (!targetID.length || !filename.length) {
+        completion(nil, [NSError errorWithDomain:@"ZENFile" code:400 userInfo:@{NSLocalizedDescriptionKey:@"Target is missing its ID or replacement filename."}]);
+        return;
+    }
+    NSString *safeName = [filename lastPathComponent];
+    if (!safeName.length || ![safeName isEqualToString:filename] || [safeName containsString:@".."]) {
+        completion(nil, [NSError errorWithDomain:@"ZENFile" code:400 userInfo:@{NSLocalizedDescriptionKey:@"Invalid replacement filename."}]);
+        return;
+    }
+    NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
+    if (!token.length || ![self isConfigured]) {
+        completion(nil, [NSError errorWithDomain:@"ZENFile" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Please sign in before applying a replacement file."}]);
+        return;
+    }
+    NSString *query = [NSString stringWithFormat:@"/rest/v1/replacement_files?target_id=eq.%@&active=eq.true&select=storage_path,original_name",
+        [targetID stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLQueryAllowedCharacterSet] ?: @""];
+    NSURL *metaURL = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingString:query]];
+    NSMutableURLRequest *metaRequest = [NSMutableURLRequest requestWithURL:metaURL];
+    metaRequest.HTTPMethod = @"GET";
+    [metaRequest setValue:ZENAuthSupabaseAnonKey() forHTTPHeaderField:@"apikey"];
+    [metaRequest setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    NSURLSessionDataTask *metaTask = [[NSURLSession sharedSession] dataTaskWithRequest:metaRequest completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (networkError) { completion(nil, networkError); return; }
+            NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+            NSArray *rows = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            if (status < 200 || status >= 300 || ![rows isKindOfClass:NSArray.class] || !rows.count) {
+                completion(nil, [NSError errorWithDomain:@"ZENFile" code:status ?: 404 userInfo:@{NSLocalizedDescriptionKey:@"No active replacement file is configured for this target."}]);
+                return;
+            }
+            NSDictionary *row = [rows.firstObject isKindOfClass:NSDictionary.class] ? rows.firstObject : @{};
+            NSString *storagePath = [row[@"storage_path"] isKindOfClass:NSString.class] ? row[@"storage_path"] : nil;
+            if (!storagePath.length || [storagePath containsString:@".."]) {
+                completion(nil, [NSError errorWithDomain:@"ZENFile" code:400 userInfo:@{NSLocalizedDescriptionKey:@"Replacement storage path is invalid."}]);
+                return;
+            }
+            NSString *encodedPath = [storagePath stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
+            NSURL *fileURL = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingFormat:@"/storage/v1/object/authenticated/zen-files/%@", encodedPath ?: @""]];
+            NSMutableURLRequest *fileRequest = [NSMutableURLRequest requestWithURL:fileURL];
+            fileRequest.HTTPMethod = @"GET";
+            [fileRequest setValue:ZENAuthSupabaseAnonKey() forHTTPHeaderField:@"apikey"];
+            [fileRequest setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+            NSURLSessionDataTask *fileTask = [[NSURLSession sharedSession] dataTaskWithRequest:fileRequest completionHandler:^(NSData *fileData, NSURLResponse *fileResponse, NSError *fileError) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (fileError) { completion(nil, fileError); return; }
+                    NSInteger fileStatus = [(NSHTTPURLResponse *)fileResponse statusCode];
+                    if (fileStatus < 200 || fileStatus >= 300 || !fileData.length) {
+                        completion(nil, [NSError errorWithDomain:@"ZENFile" code:fileStatus ?: 404 userInfo:@{NSLocalizedDescriptionKey:@"Replacement file could not be downloaded."}]);
+                        return;
+                    }
+                    NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+                    NSString *folder = [[documents stringByAppendingPathComponent:@"Targets"] stringByAppendingPathComponent:targetID];
+                    NSError *directoryError = nil;
+                    if (![[NSFileManager defaultManager] createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:&directoryError]) {
+                        completion(nil, directoryError); return;
+                    }
+                    NSString *destination = [folder stringByAppendingPathComponent:safeName];
+                    NSError *writeError = nil;
+                    if (![fileData writeToFile:destination options:NSDataWritingAtomic error:&writeError]) {
+                        completion(nil, writeError); return;
+                    }
+                    completion(destination, nil);
+                });
+            }];
+            [fileTask resume];
+        });
+    }];
+    [metaTask resume];
+}
+
 - (void)signOut {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
     if (token.length && [self isConfigured]) [self requestAuth:@"/logout" method:@"POST" body:nil completion:^(__unused NSDictionary *s, __unused NSError *e) {}];
