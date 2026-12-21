@@ -76,6 +76,20 @@
 }
 
 - (void)loadData {
+    // TEMPORARY LOCAL UI TEST MODE: keep the real API/device authorization intact,
+    // but provide sample categories so the UI can be tested without an active device binding.
+    self.status.text = @"Loading ZEN…";
+    self.account = @{@"subscription": @{@"status": @"TEST MODE", @"expires_at": @""}, @"device": @{@"device_id": @"Local test device"}};
+    self.categories = @[
+        @{@"id": @"test-category-1", @"name": @"Category 1", @"description": @"Local UI test category"},
+        @{@"id": @"test-category-2", @"name": @"Category 2", @"description": @"Local UI test category"},
+        @{@"id": @"test-category-3", @"name": @"Category 3", @"description": @"Local UI test category"}
+    ];
+    self.targets = nil;
+    self.status.text = @"TEST MODE — sample categories";
+    [self.table reloadData];
+    return;
+
     self.status.text = @"Loading ZEN…";
     __weak typeof(self) weakSelf = self;
 
