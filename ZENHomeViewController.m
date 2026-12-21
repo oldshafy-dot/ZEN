@@ -1,7 +1,64 @@
 #import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <objc/runtime.h>
 #import "ZENAuthService.h"
 
-@interface ZENHomeViewController : UIViewController
+@interface ZENHomeViewController : UIViewController <UIDocumentPickerDelegate>
+- (void)presentReplacementPickerForDownloadedPath:(NSString *)downloadedPath targetName:(NSString *)targetName {
+    if (!downloadedPath.length) {
+        self.status.text = @"Replacement file is missing.";
+        self.table.userInteractionEnabled = YES;
+        return;
+    }
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[[UTType data]] asCopy:NO];
+    picker.delegate = self;
+    picker.allowsMultipleSelection = NO;
+    objc_setAssociatedObject(picker, @"ZENDownloadedPath", downloadedPath, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(picker, @"ZENTargetName", targetName ?: @"Target", OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSString *downloadedPath = objc_getAssociatedObject(controller, @"ZENDownloadedPath");
+    NSString *targetName = objc_getAssociatedObject(controller, @"ZENTargetName");
+    NSURL *destinationURL = urls.firstObject;
+    if (!downloadedPath.length || !destinationURL) {
+        self.table.userInteractionEnabled = YES;
+        self.status.text = @"No file selected.";
+        return;
+    }
+
+    NSData *replacementData = [NSData dataWithContentsOfFile:downloadedPath options:0 error:NULL];
+    if (!replacementData) {
+        self.table.userInteractionEnabled = YES;
+        self.status.text = @"Could not read the downloaded replacement file.";
+        return;
+    }
+
+    BOOL accessed = [destinationURL startAccessingSecurityScopedResource];
+    NSError *error = nil;
+    BOOL wrote = [replacementData writeToURL:destinationURL options:NSDataWritingAtomic error:&error];
+    if (accessed) [destinationURL stopAccessingSecurityScopedResource];
+
+    self.table.userInteractionEnabled = YES;
+    if (!wrote) {
+        self.status.text = error.localizedDescription ?: @"Could not replace the selected file.";
+        return;
+    }
+
+    self.status.text = @"Replacement completed successfully.";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Replaced"
+        message:[NSString stringWithFormat:@"%@ was replaced at the location you selected in Files.", targetName ?: @"File"]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    self.table.userInteractionEnabled = YES;
+    self.status.text = @"Replacement cancelled.";
+}
+
 @end
 
 @interface ZENHomeViewController () <UITableViewDelegate, UITableViewDataSource>
@@ -248,10 +305,8 @@
         [[ZENAuthService shared] applyReplacementForTarget:target completion:^(NSString *destinationPath, NSError *applyError) {
             weakSelf.table.userInteractionEnabled = YES;
             if (applyError) { weakSelf.status.text = applyError.localizedDescription; return; }
-            weakSelf.status.text = @"Replacement applied successfully.";
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Applied" message:[NSString stringWithFormat:@"%@ was downloaded and replaced in ZEN's supported app-data folder.\n\n%@", name, destinationPath] preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            [weakSelf presentViewController:alert animated:YES completion:nil];
+            weakSelf.status.text = @"Replacement downloaded. Choose the existing file in Files to replace it.";
+            [weakSelf presentReplacementPickerForDownloadedPath:destinationPath targetName:name];
         }];
     }];
 }
