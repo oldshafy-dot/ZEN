@@ -18,6 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)migrateDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *_Nullable result, NSError *_Nullable error))completion;
 - (void)fetchCategories:(void (^)(NSArray *_Nullable categories, NSError *_Nullable error))completion;
 - (void)fetchTargetsForCategory:(NSString *)categoryID completion:(void (^)(NSArray *_Nullable targets, NSError *_Nullable error))completion;
+- (void)applyReplacementForTarget:(NSDictionary *)target completion:(void (^)(NSString *_Nullable destinationPath, NSError *_Nullable error))completion;
 
 - (void)signOut;
 - (void)restoreActiveSubscription:(NSString *)deviceID completion:(void (^)(NSDictionary *_Nullable result, NSError *_Nullable error))completion;
