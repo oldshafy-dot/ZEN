@@ -83,7 +83,7 @@
             weakSelf.status.text = accountError.localizedDescription;
             return;
         }
-        weakSelf.account = account;
+        weakSelf.account = account ?: @{};
         [[ZENAuthService shared] fetchCategories:^(NSArray *categories, NSError *categoryError) {
             if (categoryError) {
                 weakSelf.status.text = categoryError.localizedDescription;
@@ -96,10 +96,11 @@
         }];
     }];
 }
+
 - (void)loadAccount {
     [[ZENAuthService shared] fetchSubscriptionEntitlement:^(NSDictionary *result, NSError *error) {
         if (!error) {
-            self.account = result;
+            self.account = result ?: @{};
             [self.table reloadData];
         } else {
             self.status.text = error.localizedDescription;
@@ -109,6 +110,59 @@
 
 - (void)updateAccountTimer {
     if (self.tabs.selectedSegmentIndex == 1) [self.table reloadData];
+}
+
+- (NSString *)subscriptionExpiry {
+    NSDictionary *subscription = [self.account[@"subscription"] isKindOfClass:NSDictionary.class] ? self.account[@"subscription"] : @{};
+    NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
+    if (!expires.length) expires = [self.account[@"expires_at"] isKindOfClass:NSString.class] ? self.account[@"expires_at"] : nil;
+    if (!expires.length) expires = [[NSUserDefaults standardUserDefaults] stringForKey:@"ZENSubscriptionExpiresAt"];
+    return expires ?: @"";
+}
+
+- (NSDate *)dateFromISO8601:(NSString *)value {
+    if (!value.length) return nil;
+    NSISO8601DateFormatter *formatter = [NSISO8601DateFormatter new];
+    formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime | NSISO8601DateFormatWithFractionalSeconds;
+    NSDate *date = [formatter dateFromString:value];
+    if (!date) {
+        formatter.formatOptions = NSISO8601DateFormatWithInternetDateTime;
+        date = [formatter dateFromString:value];
+    }
+    if (!date) {
+        NSDateFormatter *fallback = [NSDateFormatter new];
+        fallback.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        fallback.dateFormat = @"yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXXXX";
+        date = [fallback dateFromString:value];
+        if (!date) {
+            fallback.dateFormat = @"yyyy-MM-dd'T'HH:mm:ssXXXXX";
+            date = [fallback dateFromString:value];
+        }
+    }
+    return date;
+}
+
+- (NSString *)remainingText:(NSString *)expires {
+    NSDate *date = [self dateFromISO8601:expires];
+    if (!date) return @"Unknown";
+    NSTimeInterval s = [date timeIntervalSinceNow];
+    if (s <= 0) return @"Expired";
+    NSInteger total = (NSInteger)s;
+    NSInteger days = total / 86400; total %= 86400;
+    NSInteger hours = total / 3600; total %= 3600;
+    NSInteger minutes = total / 60; NSInteger seconds = total % 60;
+    if (days) return [NSString stringWithFormat:@"%ldd %02ldh %02ldm", (long)days, (long)hours, (long)minutes];
+    return [NSString stringWithFormat:@"%02ldh %02ldm %02lds", (long)hours, (long)minutes, (long)seconds];
+}
+
+- (NSString *)formattedExpiry:(NSString *)expires {
+    NSDate *date = [self dateFromISO8601:expires];
+    if (!date) return expires.length ? expires : @"—";
+    NSDateFormatter *formatter = [NSDateFormatter new];
+    formatter.locale = [NSLocale currentLocale];
+    formatter.dateStyle = NSDateFormatterMediumStyle;
+    formatter.timeStyle = NSDateFormatterShortStyle;
+    return [formatter stringFromDate:date];
 }
 
 - (void)showSubscriptionGate {
@@ -125,19 +179,6 @@
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
 
-- (NSString *)remainingText:(NSString *)expires {
-    NSDate *date = expires.length ? [[NSISO8601DateFormatter new] dateFromString:expires] : nil;
-    if (!date) return @"Unknown";
-    NSTimeInterval s = [date timeIntervalSinceNow];
-    if (s <= 0) return @"Expired";
-    NSInteger total = (NSInteger)s;
-    NSInteger days = total / 86400; total %= 86400;
-    NSInteger hours = total / 3600; total %= 3600;
-    NSInteger minutes = total / 60; NSInteger seconds = total % 60;
-    if (days) return [NSString stringWithFormat:@"%ldd %02ldh %02ldm", (long)days,(long)hours,(long)minutes];
-    return [NSString stringWithFormat:@"%02ldh %02ldm %02lds",(long)hours,(long)minutes,(long)seconds];
-}
-
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
@@ -146,27 +187,29 @@
         cell.accessoryType = UITableViewCellAccessoryNone;
         NSDictionary *subscription = [self.account[@"subscription"] isKindOfClass:NSDictionary.class] ? self.account[@"subscription"] : @{};
         NSDictionary *device = [self.account[@"device"] isKindOfClass:NSDictionary.class] ? self.account[@"device"] : @{};
+        NSString *expires = [self subscriptionExpiry];
         NSArray *accountLabels = @[@"Subscription", @"Expires", @"Time remaining", @"Device"];
         NSArray *values = @[
-            [subscription[@"status"] isKindOfClass:NSString.class] ? subscription[@"status"] : @"Inactive",
-            [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : @"—",
-            [self remainingText:[subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil],
+            [subscription[@"status"] isKindOfClass:NSString.class] ? subscription[@"status"] : @"Active",
+            [self formattedExpiry:expires],
+            [self remainingText:expires],
             [device[@"device_id"] isKindOfClass:NSString.class] ? device[@"device_id"] : @"—"
         ];
         cell.textLabel.text = accountLabels[indexPath.row];
         cell.detailTextLabel.text = values[indexPath.row];
+        if (indexPath.row == 2) cell.detailTextLabel.textColor = UIColor.labelColor;
         if (indexPath.row == 3) cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
         return cell;
     }
 
     if (!self.targets) {
         NSDictionary *row = self.categories[indexPath.row];
-        cell.textLabel.text = row[@"name"] ?: @"Category";
-        cell.detailTextLabel.text = row[@"description"] ?: @"";
+        cell.textLabel.text = [row[@"name"] isKindOfClass:NSString.class] ? row[@"name"] : @"Category";
+        cell.detailTextLabel.text = [row[@"description"] isKindOfClass:NSString.class] ? row[@"description"] : @"";
     } else {
         NSDictionary *row = self.targets[indexPath.row];
-        cell.textLabel.text = row[@"name"] ?: @"Target";
-        cell.detailTextLabel.text = row[@"bundle_id"] ?: @"";
+        cell.textLabel.text = [row[@"name"] isKindOfClass:NSString.class] ? row[@"name"] : @"Target";
+        cell.detailTextLabel.text = [row[@"bundle_id"] isKindOfClass:NSString.class] ? row[@"bundle_id"] : @"";
     }
     return cell;
 }
@@ -177,7 +220,11 @@
 
     if (!self.targets) {
         NSDictionary *category = self.categories[indexPath.row];
-        NSString *categoryID = category[@"id"];
+        NSString *categoryID = [category[@"id"] isKindOfClass:NSString.class] ? category[@"id"] : nil;
+        if (!categoryID.length) {
+            self.status.text = @"This category has no valid ID.";
+            return;
+        }
         self.status.text = @"Loading targets…";
         __weak typeof(self) weakSelf = self;
         [[ZENAuthService shared] fetchTargetsForCategory:categoryID completion:^(NSArray *targets, NSError *error) {
@@ -190,7 +237,7 @@
     }
 
     NSDictionary *target = self.targets[indexPath.row];
-    NSString *name = target[@"name"] ?: @"Target";
+    NSString *name = [target[@"name"] isKindOfClass:NSString.class] ? target[@"name"] : @"Target";
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:name
         message:@"Target selected. The server has verified your subscription and device. File application is handled by the app's supported data flow."
         preferredStyle:UIAlertControllerStyleAlert];
