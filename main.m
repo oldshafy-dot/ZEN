@@ -11084,7 +11084,7 @@ static BOOL wq_crashed_last_run_take(void);
                 if ([item.name isEqualToString:@"code"]) { code = item.value; break; }
             }
             if (code.length) {
-                [[ZENAuthService shared] exchangeOAuthCode:code completion:^(NSDictionary *session, NSError *error) {
+                [[ZENAuthService shared] exchangeOAuthCode:code completion:^(NSDictionary * __unused session, NSError *error) {
                     UIWindow *window = self.window;
                     if (!window) return;
                     Class gateClass = NSClassFromString(@"ZENSubscriptionGateViewController");
