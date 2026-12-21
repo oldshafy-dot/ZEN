@@ -74,7 +74,7 @@
         key.enabled = NO;
         info.text = @"Activating subscription…";
 
-        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary * __unused result, NSError *error) {
+        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary *result, NSError *error) {
             activate.enabled = YES;
             key.enabled = YES;
             if (error) {
@@ -138,7 +138,7 @@
     self.statusLabel.text = @"Restoring your subscription…";
 
     NSString *deviceID = ZENAuthService.shared.deviceIdentifier;
-    [ZENAuthService.shared restoreActiveSubscription:deviceID completion:^(NSDictionary *result, NSError *error) {
+    [ZENAuthService.shared restoreActiveSubscription:deviceID completion:^(NSDictionary * __unused result, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             self.restoreInProgress = NO;
             if (!error) {
@@ -146,8 +146,6 @@
                 return;
             }
 
-            // Never sign the user out just because device/subscription verification
-            // failed. The saved session remains available for retry or re-auth.
             self.statusLabel.text = error.code == 403
                 ? @"This subscription is not active on this device. Enter your Subscription Key to activate it."
                 : error.localizedDescription;
