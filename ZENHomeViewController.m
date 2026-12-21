@@ -128,7 +128,7 @@
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
 
 - (NSString *)remainingText:(NSString *)expires {
-    NSDate *date = expires.length ? [[ISO8601DateFormatter new] dateFromString:expires] : nil;
+    NSDate *date = expires.length ? [[NSISO8601DateFormatter new] dateFromString:expires] : nil;
     if (!date) return @"Unknown";
     NSTimeInterval s = [date timeIntervalSinceNow];
     if (s <= 0) return @"Expired";
@@ -147,12 +147,11 @@
     if (self.tabs.selectedSegmentIndex == 1) {
         cell.accessoryType = UITableViewCellAccessoryNone;
         NSDictionary *subscription = [self.account[@"subscription"] isKindOfClass:NSDictionary.class] ? self.account[@"subscription"] : @{};
-        NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
         NSArray *accountLabels = @[@"Subscription", @"Expires", @"Time remaining", @"Device"];
         NSArray *values = @[
             [subscription[@"status"] isKindOfClass:NSString.class] ? subscription[@"status"] : @"Inactive",
-            expires ?: @"—",
-            [self remainingText:expires],
+            [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : @"—",
+            [self remainingText:[subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil],
             self.account[@"device"][@"device_id"] ?: @"—"
         ];
         cell.textLabel.text = accountLabels[indexPath.row];
