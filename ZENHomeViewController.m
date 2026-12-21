@@ -76,22 +76,26 @@
 }
 
 - (void)loadData {
-    self.status.text = @"Verifying subscription…";
-    NSString *deviceID = [ZENAuthService shared].deviceIdentifier;
+    self.status.text = @"Loading ZEN…";
     __weak typeof(self) weakSelf = self;
-    [[ZENAuthService shared] restoreActiveSubscription:deviceID completion:^(NSDictionary *result, NSError *error) {
-        if (error) {
-            weakSelf.status.text = error.localizedDescription;
-            [weakSelf showSubscriptionGate];
+
+    // Subscription/device restore is handled by the gate before Home is shown.
+    // Do not immediately run restore again here; a second verification can race
+    // the freshly restored session and incorrectly send the user back to the key screen.
+    [[ZENAuthService shared] fetchSubscriptionEntitlement:^(NSDictionary *account, NSError *accountError) {
+        if (accountError) {
+            weakSelf.status.text = accountError.localizedDescription;
             return;
         }
-        weakSelf.account = result[@"account"];
+        weakSelf.account = account;
+
         [[ZENAuthService shared] fetchCategories:^(NSArray *categories, NSError *categoryError) {
             if (categoryError) {
                 weakSelf.status.text = categoryError.localizedDescription;
                 return;
             }
             weakSelf.categories = categories ?: @[];
+            weakSelf.targets = nil;
             weakSelf.status.text = weakSelf.categories.count ? @"" : @"No categories are available yet.";
             [weakSelf.table reloadData];
         }];
