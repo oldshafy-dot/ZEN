@@ -47,9 +47,6 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         completion([NSError errorWithDomain:@"ZENAuth" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Saved ZEN session has expired."}]);
         return;
     }
-    // A refresh request must not send the expired access token as Authorization.
-    // requestAuth normally attaches the saved access token, which can make
-    // Supabase reject the refresh before it evaluates the refresh token.
     NSURL *url = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingString:@"/auth/v1/token?grant_type=refresh_token"]];
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
     r.HTTPMethod = @"POST";
@@ -91,11 +88,8 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
             NSInteger status = [(NSHTTPURLResponse *)response statusCode];
             if (status == 401) {
                 [self refreshAccessToken:^(NSError *refreshError) {
-                    if (refreshError) {
-                        completion(nil, refreshError);
-                    } else {
-                        [self requestZENAPI:path method:method body:body completion:completion];
-                    }
+                    if (refreshError) completion(nil, refreshError);
+                    else [self requestZENAPI:path method:method body:body completion:completion];
                 }];
                 return;
             }
@@ -165,25 +159,7 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
         }];
         return;
     }
-
-    [self requestAuth:@"/signup" method:@"POST" body:@{} completion:^(NSDictionary *session, NSError *e) {
-        if (e) { completion(nil, e); return; }
-        NSString *newToken = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
-        if (!newToken.length && [session[@"access_token"] isKindOfClass:NSString.class]) {
-            [[NSUserDefaults standardUserDefaults] setObject:session[@"access_token"] forKey:kZENAccessToken];
-            if ([session[@"refresh_token"] isKindOfClass:NSString.class])
-                [[NSUserDefaults standardUserDefaults] setObject:session[@"refresh_token"] forKey:kZENRefreshToken];
-            [[NSUserDefaults standardUserDefaults] synchronize];
-            newToken = session[@"access_token"];
-        }
-        if (!newToken.length) {
-            completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1003 userInfo:@{NSLocalizedDescriptionKey:@"Anonymous ZEN sign-in is not enabled on the server."}]);
-            return;
-        }
-        [self requestZENAPI:@"/api/subscriptions/redeem" method:@"POST" body:@{@"key":key} completion:^(id result, NSError *apiError) {
-            completion([result isKindOfClass:NSDictionary.class] ? result : nil, apiError);
-        }];
-    }];
+    completion(nil, [NSError errorWithDomain:@"ZENAuth" code:401 userInfo:@{NSLocalizedDescriptionKey:@"Please sign in before activating a subscription key."}]);
 }
 - (void)fetchSubscriptionEntitlement:(void (^)(NSDictionary *, NSError *))completion {
     [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
@@ -194,7 +170,7 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
 }
 - (void)verifyDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
     [self requestZENAPI:@"/api/devices/verify" method:@"POST" body:@{@"device_id":deviceID ?: @""} completion:^(id result, NSError *e) {
-        completion([result isKindOfClass:NSDictionary.class] ? result : nil, e);
+        completion([result isKindOfClass:NSDictionary.class] ? result : e ? nil : @{}, e);
     }];
 }
 - (void)restoreActiveSubscription:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
@@ -205,19 +181,14 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [self requestZENAPI:@"/api/account" method:@"GET" body:nil completion:^(id result, NSError *e) {
         if (e) { completion(nil, e); return; }
         NSDictionary *account = [result isKindOfClass:NSDictionary.class] ? result : @{};
-        NSDictionary *subscription = [account[@"subscription"] isKindOfClass:NSDictionary.class] ? account[@"subscription"] : nil;
+        NSDictionary *subscription = [account[@"subscription"] isKindOfClass:NSDictionary.class] ? account[@"subscription"] : @{};
         NSString *expires = [subscription[@"expires_at"] isKindOfClass:NSString.class] ? subscription[@"expires_at"] : nil;
-        // The server is the source of truth for subscription expiry. Do not reject
-        // a valid session just because a client-side ISO-8601 parser cannot read
-        // the server's timestamp format.
+        if (!expires.length && [account[@"expires_at"] isKindOfClass:NSString.class]) expires = account[@"expires_at"];
         if (expires.length) {
             [[NSUserDefaults standardUserDefaults] setObject:expires forKey:@"ZENSubscriptionExpiresAt"];
         }
         [self verifyDevice:deviceID completion:^(NSDictionary *verification, NSError *verifyError) {
             if (verifyError) { completion(nil, verifyError); return; }
-
-            // A successful verify response is authoritative. Older API responses
-            // may omit one of the boolean fields, so reject only explicit false.
             BOOL explicitlyInactive =
                 ([verification[@"active"] respondsToSelector:@selector(boolValue)] && ![verification[@"active"] boolValue]) ||
                 ([verification[@"device_active"] respondsToSelector:@selector(boolValue)] && ![verification[@"device_active"] boolValue]);
@@ -226,22 +197,46 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
                 return;
             }
             [[NSUserDefaults standardUserDefaults] synchronize];
-            completion(@{@"account":account, @"verification":verification, @"expires_at":expires}, nil);
+            completion(@{@"account":account, @"verification":verification ?: @{}, @"expires_at":expires ?: @""}, nil);
         }];
     }];
 }
 - (void)migrateDevice:(NSString *)deviceID completion:(void (^)(NSDictionary *, NSError *))completion {
-    [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
+    [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID ?: @""} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)fetchCategories:(void (^)(NSArray *, NSError *))completion {
     [self requestZENAPI:@"/api/categories" method:@"GET" body:nil completion:^(id result, NSError *e) {
-        completion([result isKindOfClass:NSArray.class] ? result : (e ? nil : @[]), e);
+        if (e) { completion(nil, e); return; }
+        if ([result isKindOfClass:NSArray.class]) { completion(result, nil); return; }
+        if ([result isKindOfClass:NSDictionary.class]) {
+            NSDictionary *json = result;
+            NSArray *items = nil;
+            for (NSString *key in @[@"categories", @"data", @"items", @"results"]) {
+                if ([json[key] isKindOfClass:NSArray.class]) { items = json[key]; break; }
+            }
+            completion(items ?: @[], nil);
+            return;
+        }
+        completion(@[], nil);
     }];
 }
 - (void)fetchTargetsForCategory:(NSString *)categoryID completion:(void (^)(NSArray *, NSError *))completion {
     NSString *escaped = [categoryID stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
     NSString *path = [NSString stringWithFormat:@"/api/categories/%@/targets", escaped ?: @""];
-    [self requestZENAPI:path method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSArray.class] ? result : @[], e); }];
+    [self requestZENAPI:path method:@"GET" body:nil completion:^(id result, NSError *e) {
+        if (e) { completion(nil, e); return; }
+        if ([result isKindOfClass:NSArray.class]) { completion(result, nil); return; }
+        if ([result isKindOfClass:NSDictionary.class]) {
+            NSDictionary *json = result;
+            NSArray *items = nil;
+            for (NSString *key in @[@"targets", @"data", @"items", @"results"]) {
+                if ([json[key] isKindOfClass:NSArray.class]) { items = json[key]; break; }
+            }
+            completion(items ?: @[], nil);
+            return;
+        }
+        completion(@[], nil);
+    }];
 }
 - (void)signOut {
     NSString *token = [[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken];
