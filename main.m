@@ -11093,7 +11093,7 @@ static BOOL wq_crashed_last_run_take(void);
                         [window makeKeyAndVisible];
                     } else if (error) {
                         UIViewController *top = wq_top_view_controller();
-                        if (top) wq_alert(top, @"Google sign-in failed", error.localizedDescription);
+                        if (top) wq_alert(top, WQVerbatim(@"Google sign-in failed"), error.localizedDescription);
                     }
                 }];
             }
