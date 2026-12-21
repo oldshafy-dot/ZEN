@@ -9,9 +9,8 @@
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.title = @"Subscription Key";
 
-    // A saved session is verified against the server and the bound device on every launch.
     __weak typeof(self) startupSelf = self;
-    [[ZENAuthService shared] restoreActiveSubscription:[ZENAuthService shared].deviceIdentifier completion:^(NSDictionary *result, NSError *error) {
+    [[ZENAuthService shared] restoreActiveSubscription:[ZENAuthService shared].deviceIdentifier completion:^(__unused NSDictionary *result, NSError *error) {
         if (!error) {
             [startupSelf openHome];
         }
@@ -130,7 +129,6 @@
         [key.heightAnchor constraintGreaterThanOrEqualToConstant:52],
         [activate.heightAnchor constraintGreaterThanOrEqualToConstant:52]
     ]];
-
 }
 
 - (void)openHome {
