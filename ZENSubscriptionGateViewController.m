@@ -74,7 +74,7 @@
         key.enabled = NO;
         info.text = @"Activating subscription…";
 
-        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary *result, NSError *error) {
+        [[ZENAuthService shared] redeemSubscriptionKey:value completion:^(NSDictionary * __unused result, NSError *error) {
             activate.enabled = YES;
             key.enabled = YES;
             if (error) {
