@@ -13,6 +13,7 @@
 @property(nonatomic,strong) NSArray *targets;
 @property(nonatomic,strong) NSDictionary *account;
 @property(nonatomic,strong) NSTimer *timer;
+@end
 
 @implementation ZENHomeViewController
 
