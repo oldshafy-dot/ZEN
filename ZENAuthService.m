@@ -234,9 +234,9 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [self requestZENAPI:@"/api/devices/migrate" method:@"POST" body:@{@"device_id":deviceID} completion:^(id result, NSError *e) { completion([result isKindOfClass:NSDictionary.class] ? result : nil, e); }];
 }
 - (void)fetchCategories:(void (^)(NSArray *, NSError *))completion {
-    // TEMPORARY UI TEST MODE: categories still use the real API/session, but the
-    // device-active gate is not re-checked here. Re-enable the normal gate later.
-    [self requestZENAPI:@"/api/categories" method:@"GET" body:nil completion:^(id result, NSError *e) { completion([result isKindOfClass:NSArray.class] ? result : e ? nil : @[] , e); }];
+    [self requestZENAPI:@"/api/categories" method:@"GET" body:nil completion:^(id result, NSError *e) {
+        completion([result isKindOfClass:NSArray.class] ? result : (e ? nil : @[]), e);
+    }];
 }
 - (void)fetchTargetsForCategory:(NSString *)categoryID completion:(void (^)(NSArray *, NSError *))completion {
     NSString *escaped = [categoryID stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.URLPathAllowedCharacterSet];
@@ -249,6 +249,24 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:kZENAccessToken];
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:kZENRefreshToken];
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"ZENSubscriptionExpiresAt"];
+}
+- (void)exchangeOAuthCode:(NSString *)code completion:(void (^)(NSDictionary *, NSError *))completion {
+    if (!code.length) {
+        completion(nil, [NSError errorWithDomain:@"ZENAuth" code:1004 userInfo:@{NSLocalizedDescriptionKey:@"Google sign-in did not return an authorization code."}]);
+        return;
+    }
+    NSURL *url = [NSURL URLWithString:[ZENAuthSupabaseURL() stringByAppendingString:@"/auth/v1/token?grant_type=authorization_code"]];
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:url];
+    r.HTTPMethod = @"POST";
+    [r setValue:ZENAuthSupabaseAnonKey() forHTTPHeaderField:@"apikey"];
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"code":code} options:0 error:nil];
+    NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self finishAuthResponse:data response:response error:networkError completion:completion];
+        });
+    }];
+    [task resume];
 }
 - (BOOL)hasSession {
     return [[[NSUserDefaults standardUserDefaults] stringForKey:kZENAccessToken] length] > 0;
