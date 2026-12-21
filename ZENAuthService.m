@@ -81,6 +81,8 @@ static NSString *const kZENRefreshToken = @"ZENAuthRefreshToken";
     r.HTTPMethod = method;
     [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [r setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    NSString *deviceID = [self deviceIdentifier];
+    if (deviceID.length) [r setValue:deviceID forHTTPHeaderField:@"X-Device-ID"];
     if (body) r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:r completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
